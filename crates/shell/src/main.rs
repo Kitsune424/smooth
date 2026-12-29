@@ -103,7 +103,9 @@ fn run(trial: bool) {
         // A copy that did not end properly may have left the taskbar hidden.
         taskbar::give_back(PATIENCE);
         guard::start();
-        if !how.hands_off {
+        // Portable profiles can run normally (with focus and input) without
+        // stealing the installed copy's global Windows startup entry.
+        if !how.hands_off && std::env::var_os("SMOOTH_HOME").is_none() {
             install::mend_autostart();
         }
     }
