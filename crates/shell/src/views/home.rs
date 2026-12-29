@@ -13,7 +13,9 @@ const PAD: f32 = 18.0;
 /// The list under the tabs, with three notifications in it, and with six.
 const LIST: f32 = 186.0;
 const LIST_MOST: f32 = 406.0;
-/// Shorter than this a list is of no use.
+/// An empty illustration (78 high) with a little breathing room.
+const EMPTY: f32 = 96.0;
+/// A scrollable list should retain at least this much of its content when space is tight.
 const SHORT: f32 = 120.0;
 /// A row in the list of the day, and how many of them show at once.
 const EVENT: f32 = 40.0;
@@ -75,7 +77,10 @@ impl Parts {
 /// list gets shorter. What is above the calendar leaves only for the whole month, and is back when that is closed.
 fn parts(st: &State, ctx: Ctx) -> Parts {
     let (h, room) = (&st.cfg.home, crate::layout::room(st, ctx));
-    let mut p = Parts { media: h.media && st.track.is_some(), timer: h.timer, list: tab(st).map(|_| SHORT), events: 1 };
+    let active = tab(st);
+    let want = active.map(|t| needs(st, t).min(LIST_MOST));
+    let minimum = active.zip(want).map(|(t, want)| if rows(st, t) == 0 { want } else { want.min(SHORT).max(footer(st, t) + row_height(t)) });
+    let mut p = Parts { media: h.media && st.track.is_some(), timer: h.timer, list: minimum, events: 1 };
     if h.calendar && st.month {
         // As for the longest month, so that nothing comes and goes from one to the next.
         let leaving: [fn(&mut Parts); 3] = [|p| p.list = None, |p| p.timer = false, |p| p.media = false];
@@ -88,16 +93,26 @@ fn parts(st: &State, ctx: Ctx) -> Parts {
     let weeks = weeks(st);
     let more = ((room - p.height(st, weeks)) / EVENT).max(0.0) as usize;
     p.events = st.agenda(st.day).len().min(EVENTS).min(1 + more).max(1);
-    let most = SHORT + room - p.height(st, weeks);
-    // A longer list leaves the bar free, and a little air above the panel.
-    let roomy = needs(st).min(LIST_MOST).min(most - crate::layout::strip(st) - 16.0);
-    p.list = p.list.map(|_| most.min(LIST).max(roomy).max(SHORT));
+    let most = p.list.unwrap_or(0.0) + room - p.height(st, weeks);
+    // The active tab alone determines the height. Keep the existing maximum and clearance on short displays.
+    let roomy = most - crate::layout::strip(st) - 16.0;
+    p.list = p.list.zip(want).map(|(min, want)| want.min(most.min(LIST).max(roomy)).max(min));
     p
 }
-/// How tall the list has to be for all that waits there. The same for every tab, so that they stay where they are when
-/// another one is chosen. What was copied is always a lot, and has a window of its own.
-fn needs(st: &State) -> f32 {
-    tabs(st).into_iter().map(|t| if t == Tab::Stash { 0.0 } else { rows(st, t) as f32 * row_height(t) + if t == Tab::Todo { 42.0 } else { 34.0 } }).fold(0.0, f32::max)
+/// Controls outside the scrolling content must always be visible.
+fn footer(st: &State, t: Tab) -> f32 {
+    match t {
+        Tab::Todo => 42.0,
+        Tab::Notes if rows(st, t) > 0 => 34.0,
+        Tab::Notes if st.notes_denied => 40.0,
+        _ => 0.0,
+    }
+}
+/// Compact while empty, grows with the current tab alone. The stash footer is inside the scrolling body.
+fn needs(st: &State, t: Tab) -> f32 {
+    let n = rows(st, t);
+    let inside = if t == Tab::Stash && n > 0 { 34.0 } else { 0.0 };
+    (n as f32 * row_height(t) + inside).max(EMPTY) + footer(st, t)
 }
 /// Whether the whole month leaves no room for the lists.
 pub fn crowded_out(st: &State, ctx: Ctx) -> bool {
@@ -764,19 +779,45 @@ mod tests {
         assert!(matches!(buttons[..], [Act::Submit(Field::Timer)]), "{} buttons", buttons.len());
     }
     #[test]
-    fn the_list_grows_with_what_waits_in_it() {
+    fn the_list_grows_only_with_its_active_tab() {
         let mut st = state();
         let list = |st: &State, h: f32| parts(st, screen(h)).list.unwrap();
+        st.tab = Tab::Notes;
         let few = size(&st, screen(1080.0)).1;
-        assert_eq!(list(&st, 1080.0), LIST);
+        assert_eq!(list(&st, 1080.0), EMPTY);
         st.notes = notes(5);
         let five = 5.0 * row_height(Tab::Notes) + 34.0;
-        assert_eq!((list(&st, 1080.0), size(&st, screen(1080.0)).1), (five, few + five - LIST));
-        st.tab = Tab::Notes;
-        assert_eq!(list(&st, 1080.0), five, "the tabs stay where they are, whichever is chosen");
+        assert_eq!((list(&st, 1080.0), size(&st, screen(1080.0)).1), (five, few + five - EMPTY));
         st.notes = notes(40);
         assert_eq!(list(&st, 1080.0), LIST_MOST);
-        assert_eq!(list(&st, 680.0), LIST, "a low screen keeps it as it was");
+        assert!(list(&st, 680.0) < LIST_MOST);
+        st.tab = Tab::Todo;
+        assert_eq!(list(&st, 1080.0), EMPTY + 42.0, "notifications do not expand empty tasks");
+        st.todos = (0..5).map(|i| smooth_core::store::Todo { text: format!("Task {i}"), done: false, day: st.day }).collect();
+        assert_eq!(list(&st, 1080.0), 5.0 * row_height(Tab::Todo) + 42.0);
+        st.tab = Tab::Stash;
+        assert_eq!(list(&st, 1080.0), EMPTY, "a different empty tab collapses again");
+    }
+    #[test]
+    fn empty_tabs_keep_their_controls_and_calendar_in_view() {
+        let easel = Easel::new();
+        let mut st = state();
+        let ctx = screen(1080.0);
+        for t in [Tab::Stash, Tab::Todo, Tab::Notes] {
+            st.tab = t;
+            let (w, h) = size(&st, ctx);
+            let out = easel.draw(&st, ctx, (w, h), draw);
+            assert!(out.body.is_none());
+            assert!(out.spots.iter().any(|s| matches!(s.act, Act::Field(Field::Agenda)) && s.r.bottom() <= h));
+            if t == Tab::Todo {
+                assert!(out.spots.iter().any(|s| matches!(s.act, Act::Field(Field::Todo)) && s.r.bottom() <= h));
+            }
+        }
+        st.tab = Tab::Notes;
+        st.notes_denied = true;
+        assert_eq!(parts(&st, ctx).list, Some(EMPTY + 40.0));
+        let out = easel.draw(&st, ctx, size(&st, ctx), draw);
+        assert!(out.spots.iter().any(|s| matches!(&s.act, Act::Url(url) if url == "ms-settings:privacy-notifications")));
     }
     #[test]
     fn every_event_of_a_full_day_can_be_reached() {

@@ -205,6 +205,26 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 What::Home
             }
         }
+        "home-empty-todo" | "home-empty-stash" | "home-empty-notes" | "home-todo-few" => {
+            st.tab = match name {
+                "home-empty-stash" => {
+                    st.stash.items.clear();
+                    Tab::Stash
+                }
+                "home-empty-notes" => {
+                    st.notes.clear();
+                    Tab::Notes
+                }
+                _ => {
+                    st.todos.clear();
+                    if name == "home-todo-few" {
+                        st.todos.extend(["Write a note", "Read the documentation", "Finish the design"].map(|text| Todo { text: text.into(), done: false, day: st.day }));
+                    }
+                    Tab::Todo
+                }
+            };
+            What::Home
+        }
         "calendar" => What::Calendar,
         "month" => {
             st.month = true;
