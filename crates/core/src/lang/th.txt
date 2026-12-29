@@ -607,6 +607,7 @@ Where Start opens = ตำแหน่งที่เมนูเริ่มเ
 At the pill = ที่ Pill
 In the middle = ตรงกลาง
 At its button = ที่ปุ่มของมัน
+Centered over apps = กึ่งกลางเหนือแอป
 Size of Start = ขนาดเมนูเริ่ม
 Small = เล็ก
 Large = ใหญ่

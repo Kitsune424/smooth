@@ -606,6 +606,7 @@ Where Start opens = Kus Start avaneb
 At the pill = Kapsli juures
 In the middle = Keskel
 At its button = Oma nupu juures
+Centered over apps = Rakenduste kohal keskel
 Size of Start = Stardi suurus
 Small = Väike
 Large = Suur

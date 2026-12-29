@@ -606,6 +606,7 @@ Where Start opens = Πού ανοίγει η Έναρξη
 At the pill = Στην κάψουλα
 In the middle = Στο κέντρο
 At its button = Στο κουμπί της
+Centered over apps = Στο κέντρο των εφαρμογών
 Size of Start = Μέγεθος της Έναρξης
 Small = Μικρό
 Large = Μεγάλο

@@ -604,6 +604,7 @@ Where Start opens = Hol nyíljon meg a Start
 At the pill = A pirulánál
 In the middle = Középen
 At its button = A gombjánál
+Centered over apps = Az alkalmazások fölött középen
 Size of Start = A Start mérete
 Small = Kicsi
 Large = Nagy

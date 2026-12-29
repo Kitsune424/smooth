@@ -605,6 +605,7 @@ Where Start opens = স্টার্ট কোথায় খুলবে
 At the pill = পিলের কাছে
 In the middle = মাঝখানে
 At its button = তার বোতামের কাছে
+Centered over apps = অ্যাপগুলোর মাঝ বরাবর
 Size of Start = স্টার্টের আকার
 Small = ছোট
 Large = বড়

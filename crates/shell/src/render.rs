@@ -877,7 +877,8 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], open: Option<&What>, screen: 
         None => {
             let panel = open.map(|w| Panel { what: w.clone(), monitor: ctx.monitor, from: source(st, sh, ctx, w) });
             all = overlay::arrange(st, sh, &mut ctx, panel.as_ref(), None);
-            beside = panel.map(|p| (overlay::place_of(st, sh, ctx, &p, None), p.what));
+            let apps = all.iter().find(|i| i.0 == Island::Apps).map(|i| i.1);
+            beside = panel.map(|p| (overlay::place_of(st, sh, ctx, &p, apps), p.what));
             let far = all.iter().map(|a| a.1).chain(beside.iter().map(|b| b.0)).map(|r| edge.seat(screen, r).far()).fold(90.0, f32::max);
             edge.turn((edge.turn(screen).0, far + 40.0))
         }

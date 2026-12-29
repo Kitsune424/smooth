@@ -84,7 +84,8 @@ pub fn arrange(st: &State, sh: &Shared, ctx: &mut Ctx, open: Option<&Panel>, gro
     let places = layout::islands(st, sh, ctx, grown);
     let pill = places.iter().find(|p| p.0 == Island::Pill && st.pill_lies(ctx.monitor)).map(|p| p.1);
     let Some((p, b)) = open.zip(pill) else { return places };
-    let a = place_of(st, sh, *ctx, &Panel { from: layout::anchored(&p.what, p.from, &places), ..p.clone() }, None);
+    let apps = places.iter().find(|i| i.0 == Island::Apps).map(|i| i.1);
+    let a = place_of(st, sh, *ctx, &Panel { from: layout::anchored(&p.what, p.from, &places), ..p.clone() }, apps);
     if a.x >= b.right() || b.x >= a.right() || a.y >= b.bottom() || b.y >= a.bottom() {
         return places;
     }
@@ -104,11 +105,16 @@ pub fn place_of(st: &State, sh: &Shared, ctx: Ctx, p: &Panel, apps: Option<Rect>
         }
         w if in_the_middle(w) => layout::middle(ctx, s),
         w if centred(st, w) => views::start::middle(st, ctx, s),
+        What::Start if st.cfg.search.start_at == StartAt::Apps => {
+            let (edge, screen) = (st.cfg.bar.edge, (ctx.w, ctx.h));
+            let from = apps.unwrap_or_else(|| edge.place(screen, Seat { at: edge.turn(screen).0 / 2.0, ..Default::default() }));
+            layout::popover(st, ctx, from, s)
+        }
         What::StartFolder(_) => p.from.center(s.0, s.1),
         What::Note => p.from,
         What::Menu(_) => layout::at(st, ctx, p.from.x, p.from.y, s),
         // Magnified apps reach above the bar.
-        What::Tip(_) => layout::above(st, ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
+        What::Tip(_) => layout::above(st, ctx, p.from, s, if st.cfg.bar.magnify && apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
         w if floats(st, w) => layout::popover(st, ctx, p.from, s),
         _ => layout::above(st, ctx, p.from, s, 10.0),
     }
@@ -735,7 +741,7 @@ impl Overlay {
         // What floats: at most one popover, one sheet, one menu, one tooltip.
         let floating =
             |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grown.is_none() && in_the_middle(&p.what) == sheet).map(|p| Panel { from: layout::anchored(&p.what, p.from, &places), ..p });
-        let apps = places.iter().find(|i| i.0 == Island::Apps && st.cfg.bar.magnify).map(|i| i.1);
+        let apps = places.iter().find(|i| i.0 == Island::Apps).map(|i| i.1);
         let at_bar = st.cfg.switcher.place == SwitcherAt::Bar && panel.as_ref().is_some_and(|p| p.what == What::Switcher);
         let rect_of = |p: &Panel| place_of(st, &sh, cx.ctx, p, apps);
         // Start itself stays in the bar or the popover. Its folder gets the sheet above it.
@@ -822,6 +828,7 @@ impl Overlay {
                         What::Menu(_) => (p.from.x, p.from.y),
                         _ if anchor == (0.5, 0.5) => (r.cx(), r.cy()),
                         What::Switcher => foot(r),
+                        What::Start if st.cfg.search.start_at == StartAt::Apps => foot(r),
                         _ => edge.turn((edge.turn(p.from.center_point()).0, edge.turn(foot(r)).1)),
                     };
                     // Alt+Tab has waited already, and somebody is waiting for it.
@@ -1660,12 +1667,40 @@ mod tests {
         let mut st = State::new(Default::default(), look);
         for (floating, edge) in [(false, Edge::Bottom), (true, Edge::Bottom), (true, Edge::Left)] {
             (st.cfg.bar.floating_panels, st.cfg.bar.edge) = (floating && !edge.upright(), edge);
-            for at in [StartAt::Pill, StartAt::Middle, StartAt::Button] {
+            for at in StartAt::ALL.iter().copied() {
                 st.cfg.search.start_at = at;
                 assert_eq!(floats(&st, &What::Start), floating || at != StartAt::Pill);
                 assert_eq!(floats(&st, &What::Home), floating, "the others do not care");
             }
         }
+    }
+    #[test]
+    fn start_over_apps_is_centred_on_the_island_not_the_button() {
+        let sh = Gfx::fonts().unwrap();
+        let mut st = crate::ui::tests::state();
+        st.cfg.search.start_at = StartAt::Apps;
+        let mut ctx = Ctx { apps: 0, monitor: 0, w: 1920.0, h: 1080.0 };
+        for edge in [Edge::Bottom, Edge::Top, Edge::Left, Edge::Right] {
+            st.cfg.bar.edge = edge;
+            for magnify in [false, true] {
+                st.cfg.bar.magnify = magnify;
+                let screen = (ctx.w, ctx.h);
+                let centre = edge.turn(screen).0 * 0.6;
+                let island = edge.place(screen, Seat { at: centre - 180.0, len: 360.0, off: 8.0, deep: 44.0 });
+                let button = edge.place(screen, Seat { at: centre - 175.0, len: 42.0, off: 8.0, deep: 44.0 });
+                let p = Panel { what: What::Start, monitor: 0, from: button };
+                let r = place_of(&st, &sh, ctx, &p, Some(island));
+                assert!((edge.seat(screen, r).middle() - centre).abs() < 1.0, "{edge:?} {r:?}");
+                assert!(r.x >= 0.0 && r.y >= 0.0 && r.right() <= ctx.w && r.bottom() <= ctx.h);
+                assert!(edge.seat(screen, r).off > edge.seat(screen, island).far());
+            }
+        }
+        // On a narrow monitor the menu still stays inside the monitor.
+        ctx.w = 390.0;
+        st.cfg.bar.edge = Edge::Bottom;
+        let p = Panel { what: What::Start, monitor: 0, from: rect(4.0, 1020.0, 42.0, 42.0) };
+        let r = place_of(&st, &sh, ctx, &p, Some(p.from));
+        assert!(r.x >= 0.0 && r.right() <= ctx.w);
     }
     #[test]
     fn the_bar_leaves_only_when_nobody_needs_it() {

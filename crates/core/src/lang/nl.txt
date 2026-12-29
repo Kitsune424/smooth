@@ -607,6 +607,7 @@ Where Start opens = Waar Start opent
 At the pill = Bij de pil
 In the middle = In het midden
 At its button = Bij de knop
+Centered over apps = Gecentreerd boven apps
 Size of Start = Grootte van Start
 Small = Klein
 Large = Groot

@@ -609,6 +609,7 @@ Where Start opens = Къде се отваря „Старт“
 At the pill = При капсулата
 In the middle = В средата
 At its button = При бутона си
+Centered over apps = Центрирано над приложенията
 Size of Start = Размер на „Старт“
 Small = Малък
 Large = Голям

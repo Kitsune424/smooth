@@ -602,6 +602,7 @@ Where Start opens = स्टार्ट कहाँ खुले
 At the pill = कैप्सूल के पास
 In the middle = बीच में
 At its button = अपने बटन के पास
+Centered over apps = ऐप्स के ऊपर केंद्र में
 Size of Start = स्टार्ट का आकार
 Small = छोटा
 Large = बड़ा

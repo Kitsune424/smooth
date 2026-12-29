@@ -604,6 +604,7 @@ Where Start opens = Unde se deschide Start
 At the pill = La pastilă
 In the middle = În mijloc
 At its button = La butonul lui
+Centered over apps = Centrat deasupra aplicațiilor
 Size of Start = Dimensiunea meniului Start
 Small = Mic
 Large = Mare

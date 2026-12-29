@@ -603,6 +603,7 @@ Where Start opens = Kde se otevírá Start
 At the pill = U pilulky
 In the middle = Uprostřed
 At its button = U tlačítka
+Centered over apps = Uprostřed nad aplikacemi
 Size of Start = Velikost nabídky Start
 Small = Malá
 Large = Velká

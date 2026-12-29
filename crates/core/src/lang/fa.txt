@@ -612,6 +612,7 @@ Where Start opens = محل باز شدن استارت
 At the pill = نزد کپسول
 In the middle = در وسط
 At its button = نزد دکمه آن
+Centered over apps = وسطِ نوار برنامه‌ها
 Size of Start = اندازه استارت
 Small = کوچک
 Large = بزرگ

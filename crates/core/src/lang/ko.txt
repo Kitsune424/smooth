@@ -605,6 +605,7 @@ Where Start opens = 시작이 열리는 위치
 At the pill = 캡슐 위치
 In the middle = 가운데
 At its button = 버튼 위치
+Centered over apps = 앱 영역 중앙 위
 Size of Start = 시작 크기
 Small = 작게
 Large = 크게

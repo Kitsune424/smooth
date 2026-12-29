@@ -608,6 +608,7 @@ Where Start opens = Kde sa otvára Štart
 At the pill = Pri pilulke
 In the middle = V strede
 At its button = Pri svojom tlačidle
+Centered over apps = V strede nad aplikáciami
 Size of Start = Veľkosť Štartu
 Small = Malá
 Large = Veľká

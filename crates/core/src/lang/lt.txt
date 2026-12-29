@@ -608,6 +608,7 @@ Where Start opens = Kur atidaroma „Pradėti“
 At the pill = Prie kapsulės
 In the middle = Viduryje
 At its button = Prie savo mygtuko
+Centered over apps = Virš programų, per vidurį
 Size of Start = „Pradėti“ dydis
 Small = Mažas
 Large = Didelis

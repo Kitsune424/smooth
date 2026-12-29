@@ -610,6 +610,7 @@ Where Start opens = On s'obre Inici
 At the pill = A la píndola
 In the middle = Al centre
 At its button = Al seu botó
+Centered over apps = Centrat sobre les aplicacions
 Size of Start = Mida d'Inici
 Small = Petita
 Large = Gran

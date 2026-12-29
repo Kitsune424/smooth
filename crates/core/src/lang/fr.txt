@@ -609,6 +609,7 @@ Where Start opens = Où s’ouvre le menu Démarrer
 At the pill = À la pilule
 In the middle = Au milieu
 At its button = À son bouton
+Centered over apps = Centré sur les applications
 Size of Start = Taille du menu Démarrer
 Small = Petite
 Large = Grande

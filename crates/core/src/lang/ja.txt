@@ -606,6 +606,7 @@ Where Start opens = スタートを開く場所
 At the pill = ピル
 In the middle = 中央
 At its button = ボタンの位置
+Centered over apps = アプリの中央に合わせる
 Size of Start = スタートのサイズ
 Small = 小
 Large = 大

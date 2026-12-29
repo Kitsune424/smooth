@@ -607,6 +607,7 @@ Where Start opens = «Бастау» қайда ашылады
 At the pill = Капсула жанында
 In the middle = Ортада
 At its button = Түймесінің жанында
+Centered over apps = Қолданбалар үстінің ортасында
 Size of Start = «Бастау» өлшемі
 Small = Кіші
 Large = Үлкен

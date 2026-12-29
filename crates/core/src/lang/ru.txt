@@ -604,6 +604,7 @@ Where Start opens = Где открывается «Пуск»
 At the pill = У капсулы
 In the middle = По центру
 At its button = У кнопки
+Centered over apps = По центру островка приложений
 Size of Start = Размер меню «Пуск»
 Small = Маленький
 Large = Большой

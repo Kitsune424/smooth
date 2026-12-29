@@ -607,6 +607,7 @@ Where Start opens = Де відкривається «Пуск»
 At the pill = Біля капсули
 In the middle = Посередині
 At its button = Біля кнопки
+Centered over apps = По центру острівця програм
 Size of Start = Розмір меню «Пуск»
 Small = Малий
 Large = Великий

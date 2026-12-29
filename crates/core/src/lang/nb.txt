@@ -607,6 +607,7 @@ Where Start opens = Hvor Start åpnes
 At the pill = Ved pillen
 In the middle = I midten
 At its button = Ved knappen sin
+Centered over apps = Sentrert over apper
 Size of Start = Størrelse på Start
 Small = Liten
 Large = Stor

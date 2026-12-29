@@ -610,6 +610,7 @@ Where Start opens = Dónde se abre Inicio
 At the pill = En la píldora
 In the middle = En el centro
 At its button = En su botón
+Centered over apps = Centrado sobre las aplicaciones
 Size of Start = Tamaño de Inicio
 Small = Pequeño
 Large = Grande

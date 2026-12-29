@@ -105,6 +105,8 @@ pub enum Menu {
     AtRest,
     /// What the web is searched with.
     Engine,
+    /// Where the Start menu opens.
+    StartPosition,
     /// The drives the disk island can be about.
     Drive,
     /// The network adapters to measure.

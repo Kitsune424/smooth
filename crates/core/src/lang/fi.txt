@@ -607,6 +607,7 @@ Where Start opens = Missä aloitusvalikko avautuu
 At the pill = Pillerin luona
 In the middle = Keskellä
 At its button = Painikkeensa luona
+Centered over apps = Keskellä sovellusten yläpuolella
 Size of Start = Aloitusvalikon koko
 Small = Pieni
 Large = Suuri

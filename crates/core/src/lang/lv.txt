@@ -608,6 +608,7 @@ Where Start opens = Kur atveras Sākt
 At the pill = Pie kapsulas
 In the middle = Vidū
 At its button = Pie savas pogas
+Centered over apps = Centrēts virs lietotnēm
 Size of Start = Izvēlnes Sākt lielums
 Small = Mazs
 Large = Liels

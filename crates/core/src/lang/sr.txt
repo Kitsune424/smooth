@@ -609,6 +609,7 @@ Where Start opens = Gde se Start otvara
 At the pill = Kod kapsule
 In the middle = U sredini
 At its button = Kod svog dugmeta
+Centered over apps = Центрирано изнад апликација
 Size of Start = Veličina menija Start
 Small = Mala
 Large = Velika

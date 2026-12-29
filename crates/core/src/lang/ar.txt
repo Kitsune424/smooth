@@ -612,6 +612,7 @@ Where Start opens = مكان فتح ابدأ
 At the pill = عند الكبسولة
 In the middle = في الوسط
 At its button = عند الزر
+Centered over apps = في منتصف التطبيقات
 Size of Start = حجم قائمة ابدأ
 Small = صغير
 Large = كبير

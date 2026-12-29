@@ -608,6 +608,7 @@ Where Start opens = Nơi mở Start
 At the pill = Tại nút trung tâm
 In the middle = Ở giữa
 At its button = Tại nút Start
+Centered over apps = Căn giữa phía trên ứng dụng
 Size of Start = Kích thước Start
 Small = Nhỏ
 Large = Lớn

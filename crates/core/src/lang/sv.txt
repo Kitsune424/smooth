@@ -606,6 +606,7 @@ Where Start opens = Var Start öppnas
 At the pill = Vid kapseln
 In the middle = I mitten
 At its button = Vid sin knapp
+Centered over apps = Centrerat ovanför apparna
 Size of Start = Storlek på Start
 Small = Liten
 Large = Stor

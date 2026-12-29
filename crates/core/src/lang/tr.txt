@@ -607,6 +607,7 @@ Where Start opens = Başlat nerede açılsın
 At the pill = Kapsülde
 In the middle = Ortada
 At its button = Düğmesinde
+Centered over apps = Uygulamaların üzerinde ortalı
 Size of Start = Başlat boyutu
 Small = Küçük
 Large = Büyük

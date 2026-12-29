@@ -605,6 +605,7 @@ Where Start opens = Tempat Mulai terbuka
 At the pill = Di pil
 In the middle = Di tengah
 At its button = Di tombolnya
+Centered over apps = Di tengah atas aplikasi
 Size of Start = Ukuran Mulai
 Small = Kecil
 Large = Besar
