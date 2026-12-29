@@ -492,7 +492,7 @@ struct ChromeMotion {
 }
 
 /// Move from rest to rest, with a gentler start than the small hover spring.
-fn mixer_slide(v: &impl Interface, from: f32, to: f32, time: Duration, delay: Duration) -> Result<()> {
+fn panel_tween(v: &impl Interface, property: &HSTRING, from: f32, to: f32, time: Duration, delay: Duration) -> Result<()> {
     let v: Visual = v.cast()?;
     let c = v.Compositor()?;
     let a = c.CreateScalarKeyFrameAnimation()?;
@@ -502,7 +502,7 @@ fn mixer_slide(v: &impl Interface, from: f32, to: f32, time: Duration, delay: Du
     a.SetDuration(span(time))?;
     a.SetDelayTime(span(delay))?;
     a.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
-    v.StartAnimation(h!("Offset.Y"), &a)
+    v.StartAnimation(property, &a)
 }
 
 /// The content is pinned to the glass anchor. Changing its height would otherwise
@@ -677,19 +677,17 @@ impl Page {
         let c = &cx.gfx.compositor;
         let host = c.CreateContainerVisual()?;
         host.SetSize(self.chrome.visual.Size()?)?;
-        let into = cx.motion.content_in();
-        let out = cx.motion.popover();
-        let wait = out / 2;
+        let travel = Duration::from_millis(cx.st.cfg.look.panel_transition_ms as u64);
+        let into = travel / 2;
         let now = Instant::now();
-        let mut until = now + into * 4;
+        let mut until = now + travel;
         let mut mixer_reveal = None;
         match change {
             ChromeChange::Mixer(open) => {
                 let (Some((from, _)), Some((to, _))) = (previous.mixer_master, self.out.mixer_master) else { return Ok(()) };
-                let begin = into / 2;
-                let travel = into * 3;
-                let reveal = into * 2;
-                until = now + begin + travel + into;
+                let begin = travel / 10;
+                let reveal = travel * 3 / 5;
+                until = now + begin + travel + into / 2;
                 for v in Self::chrome_sides(cx, &host, &old, from)? {
                     glide(&v, 0.0, pin_shift, None)?;
                     zoom(&v, Some(1.0), 0.82, into)?;
@@ -698,20 +696,21 @@ impl Page {
                 for v in Self::chrome_sides(cx, &host, &self.chrome, to)? {
                     fade(&v, Some(0.0), 1.0, into, reveal)?;
                     if !open {
-                        scale(&v, Some(0.82), 1.0, cx.motion.follow(), reveal)?;
+                        panel_tween(&v, h!("Scale.X"), 0.82, 1.0, into, reveal)?;
+                        panel_tween(&v, h!("Scale.Y"), 0.82, 1.0, into, reveal)?;
                     }
                 }
                 if let Some(v) = Self::chrome_slice(cx, &host, &self.chrome, to)? {
                     let start = (from.y - to.y) * cx.scale + pin_shift;
                     glide(&v, 0.0, start, None)?;
-                    mixer_slide(&v, start, 0.0, travel, begin)?;
+                    panel_tween(&v, h!("Offset.Y"), start, 0.0, travel, begin)?;
                 }
                 if open {
                     mixer_reveal = Some(now + reveal);
                     if let Some(b) = self.body.as_ref() {
                         let y = px(b.area, cx.scale).y;
                         fade(&b.clip, Some(0.0), 1.0, into, reveal)?;
-                        mixer_slide(&b.clip, y + 12.0 * cx.scale, y, into * 2, reveal)?;
+                        panel_tween(&b.clip, h!("Offset.Y"), y + 12.0 * cx.scale, y, into, reveal)?;
                     }
                 }
             }
@@ -735,11 +734,11 @@ impl Page {
                     // In Home, a changing panel height can also shift the calendar.
                     let dy = (to.y - from.y) * cx.scale;
                     glide(&v, 0.0, dy, None)?;
-                    go(&v, h!("Offset.X"), Some(0.0), -a.w * direction, cx.motion.follow(), Duration::ZERO)?;
-                    fade(&v, Some(1.0), 0.0, into, wait)?;
+                    panel_tween(&v, h!("Offset.X"), 0.0, -a.w * direction, travel, Duration::ZERO)?;
+                    fade(&v, Some(1.0), 0.0, into, into)?;
                 }
                 if let Some(v) = Self::chrome_slice(cx, &viewport, &self.chrome, to)? {
-                    go(&v, h!("Offset.X"), Some(a.w * direction), 0.0, cx.motion.follow(), Duration::ZERO)?;
+                    panel_tween(&v, h!("Offset.X"), a.w * direction, 0.0, travel, Duration::ZERO)?;
                 }
             }
         }
@@ -764,7 +763,7 @@ impl Page {
         } else if resized && keep_mixer {
             if let Some(m) = self.chrome_motion.as_ref() {
                 let remaining = m.until.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
-                mixer_slide(&m.host, pin_shift, 0.0, remaining, Duration::ZERO)?;
+                panel_tween(&m.host, h!("Offset.Y"), pin_shift, 0.0, remaining, Duration::ZERO)?;
             }
         }
         let swap = swap || matches!(change, Some(ChromeChange::Mixer(_)));
@@ -810,8 +809,9 @@ impl Page {
             if let (Some(b), Some(reveal)) = (self.body.as_ref(), self.chrome_motion.as_ref().and_then(|m| m.mixer_reveal)) {
                 if let Some(delay) = reveal.checked_duration_since(Instant::now()) {
                     let y = px(b.area, cx.scale).y;
-                    fade(&b.clip, Some(0.0), 1.0, cx.motion.content_in(), delay)?;
-                    mixer_slide(&b.clip, y + 12.0 * cx.scale, y, cx.motion.content_in() * 2, delay)?;
+                    let into = Duration::from_millis(cx.st.cfg.look.panel_transition_ms as u64) / 2;
+                    fade(&b.clip, Some(0.0), 1.0, into, delay)?;
+                    panel_tween(&b.clip, h!("Offset.Y"), y + 12.0 * cx.scale, y, into, delay)?;
                 }
             }
         }
