@@ -956,6 +956,8 @@ impl App {
             }
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
             Slide::PanelTransition => self.set(|c| c.look.panel_transition_ms = Look::panel_transition_at(v)),
+            Slide::StartOffset => self.set(|c| c.search.start_offset = (v * smooth_core::config::SearchCfg::START_OFFSET_MAX as f32 / 5.0).round() as u32 * 5),
+            Slide::StartGap => self.set(|c| c.search.start_gap = (v * smooth_core::config::SearchCfg::START_GAP_MAX as f32 / 4.0).round() as u32 * 4),
             Slide::Growth => self.set(|c| c.bar.growth = ((Bar::GROWTH_MIN + (Bar::GROWTH_MAX - Bar::GROWTH_MIN) * v) * 20.0).round() / 20.0),
             Slide::Recent => self.set(|c| c.bar.recent = (Bar::RECENT_MAX as f32 * v).round() as u8),
             Slide::Shadows => self.set(|c| c.look.shadows = (v * 20.0).round() * 5.0),

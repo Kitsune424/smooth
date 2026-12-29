@@ -211,6 +211,8 @@ pub fn site(address: &str) -> Option<&str> {
 }
 
 impl SearchCfg {
+    pub const START_OFFSET_MAX: u32 = 100;
+    pub const START_GAP_MAX: u32 = 96;
     /// What searches the web, and its address for `q`. Without a usable address of one's own it is the first of the known ones.
     pub fn web(&self, q: &str) -> (&str, String) {
         let known = Engine::KNOWN.iter().find(|k| k.0 == self.engine).map(|k| (k.1, k.2));
@@ -1014,6 +1016,10 @@ pub struct SearchCfg {
     /// The Windows key and the button open the Start menu of Windows.
     pub windows_start: bool,
     pub start_at: StartAt,
+    /// From the screen centre (0) to the bar edge (100).
+    pub start_offset: u32,
+    /// Space between the Start menu and the islands, in DIPs at full offset.
+    pub start_gap: u32,
     pub start_size: StartSize,
     pub pinned: bool,
     pub recent: bool,
@@ -1296,6 +1302,8 @@ impl Default for SearchCfg {
             everything: false,
             windows_start: false,
             start_at: StartAt::Pill,
+            start_offset: 0,
+            start_gap: 12,
             start_size: StartSize::Normal,
             pinned: true,
             recent: true,
@@ -1459,6 +1467,8 @@ impl Config {
         let size = &mut self.general.size;
         *size = if size.is_finite() { size.clamp(General::SIZE_MIN, General::SIZE_MAX).round() } else { 100.0 };
         self.bar.repair();
+        self.search.start_offset = self.search.start_offset.min(SearchCfg::START_OFFSET_MAX);
+        self.search.start_gap = self.search.start_gap.min(SearchCfg::START_GAP_MAX);
         let mut seen = std::collections::HashSet::new();
         self.quick.tiles.retain(|t| seen.insert(*t));
         if let Some(pins) = &mut self.bar.start_pins {

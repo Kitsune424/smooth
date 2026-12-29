@@ -204,6 +204,8 @@ pub enum Slide {
     Distance,
     Size,
     PanelTransition,
+    StartOffset,
+    StartGap,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

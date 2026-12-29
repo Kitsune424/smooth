@@ -126,10 +126,36 @@ fn rest(st: &State, ctx: Ctx) -> (f32, f32) {
     let room = ctx.h - if st.cfg.search.start_at == StartAt::Middle { (2.0 * crate::layout::strip(st)).max(120.0) } else { 24.0 };
     (w.min(ctx.w - 24.0), (PAD + 48.0 + 12.0 + shown_height(st) + 10.0 + 40.0 + PAD).min(room))
 }
-/// Where it is in the middle of the screen. The field stays where it is when typing turns Start into search.
+/// The field stays where it is when typing turns Start into search.
 pub fn middle(st: &State, ctx: Ctx, s: (f32, f32)) -> Rect {
-    let (m, top) = (crate::layout::middle(ctx, s), crate::layout::middle(ctx, rest(st, ctx)).y);
-    rect(m.x, top.min(ctx.h - s.1 - 12.0).max(12.0), s.0, s.1)
+    let edge = st.cfg.bar.edge;
+    let screen = (ctx.w, ctx.h);
+    let offset = st.cfg.search.start_offset as f32 / 100.0;
+    let bar = st.cfg.bar.distance + if edge.upright() { super::bar::PILL_H } else { super::bar::pill_height(st, ctx.monitor) };
+    let target = bar + st.cfg.search.start_gap as f32;
+    let cross = edge.turn(screen).1;
+    // At full offset keep the chosen distance, even when the display is too small for the preferred menu size.
+    let fit = |s: (f32, f32)| {
+        if offset == 0.0 {
+            return s;
+        }
+        let (along, deep) = edge.turn(s);
+        let clearance = bar + st.cfg.search.start_gap as f32 * offset;
+        edge.turn((along, deep.min((cross - clearance - 12.0).max(1.0))))
+    };
+    let centred = |s: (f32, f32)| rect(((ctx.w - s.0) / 2.0).round(), ((ctx.h - s.1) / 2.0).round(), s.0, s.1);
+    let usual = centred(fit(rest(st, ctx)));
+    let s = fit(s);
+    let base = rect(((ctx.w - s.0) / 2.0).round(), usual.y.min(ctx.h - s.1 - 12.0).max(12.0), s.0, s.1);
+    if offset == 0.0 {
+        return base;
+    }
+    let from = edge.seat(screen, usual).off;
+    let at = edge.seat(screen, base);
+    let most = (cross - at.deep - 12.0).max(0.0);
+    let shift = (target - from) * offset;
+    let off = (at.off + shift).clamp(bar.min(most), most);
+    edge.place(screen, smooth_core::layout::Seat { off, ..at })
 }
 
 pub fn draw(ui: &mut Ui) {
@@ -522,6 +548,36 @@ mod tests {
                 assert!(start.x >= 0.0 && start.right() <= w && start.bottom() <= h - 60.0, "{start:?} on {w}x{h}");
                 assert!(search.bottom() <= h && search.y <= start.y, "{search:?} on {w}x{h}");
                 assert!(h < 600.0 || search.y == start.y);
+            }
+        }
+    }
+    #[test]
+    fn start_offset_moves_from_exact_centre_to_the_requested_gap() {
+        use smooth_core::config::Edge;
+        let mut cfg = Config::default();
+        cfg.search.start_at = StartAt::Middle;
+        cfg.search.start_gap = 24;
+        let mut st = state(cfg);
+        st.taskbar_pins = (0..20).map(|i| i.to_string()).collect();
+        for edge in Edge::ALL.iter().copied() {
+            st.cfg.bar.edge = edge;
+            for (w, h) in [(1920.0, 1080.0), (1080.0, 1920.0), (960.0, 540.0)] {
+                let ctx = Ctx { apps: 0, monitor: 0, w, h };
+                let screen = (w, h);
+                for offset in [0, 25, 50, 75, 100] {
+                    st.cfg.search.start_offset = offset;
+                    let r = middle(&st, ctx, size(&st, ctx));
+                    let p = edge.seat(screen, r);
+                    assert!(r.x >= 0.0 && r.y >= 0.0 && r.right() <= w && r.bottom() <= h, "{edge:?} {r:?}");
+                    assert!((p.middle() - edge.turn(screen).0 / 2.0).abs() <= 1.0);
+                    if offset == 0 {
+                        assert!((r.cx() - w / 2.0).abs() <= 1.0 && (r.cy() - h / 2.0).abs() <= 1.0);
+                    }
+                    if offset == 100 {
+                        let bar = st.cfg.bar.distance + if edge.upright() { super::super::bar::PILL_H } else { super::super::bar::pill_height(&st, ctx.monitor) };
+                        assert!((p.off - bar - 24.0).abs() <= 1.0, "{edge:?} {p:?}");
+                    }
+                }
             }
         }
     }

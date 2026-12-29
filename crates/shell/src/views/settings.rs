@@ -455,6 +455,8 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "search.everything",
             "search.windows_start",
             "search.start_at",
+            "search.start_offset",
+            "search.start_gap",
             "search.start_size",
             "search.pinned",
             "search.recent",
@@ -1096,6 +1098,13 @@ fn search(l: &mut List) {
     let now = start_at(cfg);
     let label = places.iter().find(|p| p.1 == now).unwrap().0;
     l.select(tr("Where Start opens"), "", label, widest, Menu::StartPosition);
+    if now == StartAt::Middle {
+        let offset = cfg.search.start_offset;
+        let gap = cfg.search.start_gap;
+        l.amount(tr("Offset towards the bar"), &format!("{}%", offset), offset as f32 / SearchCfg::START_OFFSET_MAX as f32, Slide::StartOffset);
+        l.note(&format!("0%: {} · 100%: {}", tr("In the middle"), tr("At the bar")));
+        l.amount(tr("Space from the bar"), &format!("{} px", gap), gap as f32 / SearchCfg::START_GAP_MAX as f32, Slide::StartGap);
+    }
     l.pick(tr("Size of Start"), "", picks!(cfg.search.start_size, search.start_size; tr("Small") => StartSize::Small, tr("Normal") => StartSize::Normal, tr("Large") => StartSize::Large));
     l.toggle(tr("Show pinned apps"), "", cfg.search.pinned, |c| c.search.pinned ^= true);
     if cfg.search.pinned {
