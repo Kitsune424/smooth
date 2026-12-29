@@ -3,7 +3,7 @@
 use crate::state::{Act, Field, Quick, State, What};
 use crate::ui::{draw_sprite, Ctx, Drawn, Out, Spot, Sprite, Ui};
 use crate::views;
-use smooth_compose::glass::{fade, go, scale, zoom};
+use smooth_compose::glass::{fade, go, scale, span, zoom};
 use smooth_compose::parts::{glide, push, soft_edges, Caret, Frame, Lens, Marquee, Verse, Wave};
 use smooth_compose::play;
 use smooth_compose::reading::reads_rtl;
@@ -488,6 +488,27 @@ fn chrome_change(st: &State, old: &Out, w: &What, reduced: bool) -> Option<Chrom
 struct ChromeMotion {
     host: ContainerVisual,
     until: Instant,
+    mixer_reveal: Option<Instant>,
+}
+
+/// Move from rest to rest, with a gentler start than the small hover spring.
+fn mixer_slide(v: &impl Interface, from: f32, to: f32, time: Duration, delay: Duration) -> Result<()> {
+    let v: Visual = v.cast()?;
+    let c = v.Compositor()?;
+    let a = c.CreateScalarKeyFrameAnimation()?;
+    a.InsertKeyFrame(0.0, from)?;
+    let easing = c.CreateCubicBezierEasingFunction(Vector2 { X: 0.42, Y: 0.0 }, Vector2 { X: 0.28, Y: 1.0 })?;
+    a.InsertKeyFrameWithEasingFunction(1.0, to, &easing)?;
+    a.SetDuration(span(time))?;
+    a.SetDelayTime(span(delay))?;
+    a.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+    v.StartAnimation(h!("Offset.Y"), &a)
+}
+
+/// The content is pinned to the glass anchor. Changing its height would otherwise
+/// make the old volume row jump by the difference before the motion even begins.
+fn mixer_pin_shift(old_height: f32, new_height: f32, anchor_y: f32) -> f32 {
+    (new_height - old_height) * anchor_y
 }
 
 pub struct Page {
@@ -651,7 +672,7 @@ impl Page {
         Ok(sides)
     }
 
-    fn play_chrome_motion(&mut self, cx: &Cx, old: Layer, previous: &Out, change: ChromeChange) -> Result<()> {
+    fn play_chrome_motion(&mut self, cx: &Cx, old: Layer, previous: &Out, change: ChromeChange, pin_shift: f32) -> Result<()> {
         self.drop_part(&old.visual);
         let c = &cx.gfx.compositor;
         let host = c.CreateContainerVisual()?;
@@ -659,28 +680,38 @@ impl Page {
         let into = cx.motion.content_in();
         let out = cx.motion.popover();
         let wait = out / 2;
-        let until = Instant::now() + into * 4;
+        let now = Instant::now();
+        let mut until = now + into * 4;
+        let mut mixer_reveal = None;
         match change {
             ChromeChange::Mixer(open) => {
                 let (Some((from, _)), Some((to, _))) = (previous.mixer_master, self.out.mixer_master) else { return Ok(()) };
+                let begin = into / 2;
+                let travel = into * 3;
+                let reveal = into * 2;
+                until = now + begin + travel + into;
                 for v in Self::chrome_sides(cx, &host, &old, from)? {
-                    zoom(&v, Some(1.0), 0.82, out)?;
-                    fade(&v, Some(1.0), 0.0, out, Duration::ZERO)?;
+                    glide(&v, 0.0, pin_shift, None)?;
+                    zoom(&v, Some(1.0), 0.82, into)?;
+                    fade(&v, Some(1.0), 0.0, into, Duration::ZERO)?;
                 }
                 for v in Self::chrome_sides(cx, &host, &self.chrome, to)? {
-                    fade(&v, Some(0.0), 1.0, into, wait)?;
+                    fade(&v, Some(0.0), 1.0, into, reveal)?;
                     if !open {
-                        scale(&v, Some(0.82), 1.0, cx.motion.follow(), wait)?;
+                        scale(&v, Some(0.82), 1.0, cx.motion.follow(), reveal)?;
                     }
                 }
                 if let Some(v) = Self::chrome_slice(cx, &host, &self.chrome, to)? {
-                    go(&v, h!("Offset.Y"), Some((from.y - to.y) * cx.scale), 0.0, cx.motion.follow(), wait / 2)?;
+                    let start = (from.y - to.y) * cx.scale + pin_shift;
+                    glide(&v, 0.0, start, None)?;
+                    mixer_slide(&v, start, 0.0, travel, begin)?;
                 }
                 if open {
+                    mixer_reveal = Some(now + reveal);
                     if let Some(b) = self.body.as_ref() {
                         let y = px(b.area, cx.scale).y;
-                        fade(&b.clip, Some(0.0), 1.0, into, wait)?;
-                        go(&b.clip, h!("Offset.Y"), Some(y + 12.0 * cx.scale), y, cx.motion.follow(), wait)?;
+                        fade(&b.clip, Some(0.0), 1.0, into, reveal)?;
+                        mixer_slide(&b.clip, y + 12.0 * cx.scale, y, into * 2, reveal)?;
                     }
                 }
             }
@@ -713,7 +744,7 @@ impl Page {
             }
         }
         self.root.Children()?.InsertAtTop(&host)?;
-        self.chrome_motion = Some(ChromeMotion { host, until });
+        self.chrome_motion = Some(ChromeMotion { host, until, mixer_reveal });
         fade(&self.chrome.visual, None, 0.0, Duration::ZERO, Duration::ZERO)
     }
 
@@ -723,8 +754,18 @@ impl Page {
         let k = cx.scale;
         let p = px(at, k);
         let change = chrome_change(cx.st, &self.out, w, cx.motion.reduced);
-        if change.is_some() || (p.w, p.h) != (self.size.w, self.size.h) || cx.motion.reduced {
+        let pin_shift = mixer_pin_shift(self.size.h, p.h, glass.anchor().1);
+        let resized = (p.w, p.h) != (self.size.w, self.size.h);
+        // Audio sessions can arrive after opening the mixer. Do not cut its
+        // animation short if the list grows while the master slider is moving.
+        let keep_mixer = change.is_none() && matches!(w, What::Quick(Quick::Main)) && cx.st.mixer && p.w == self.size.w && self.chrome_motion.as_ref().is_some_and(|m| m.mixer_reveal.is_some());
+        if change.is_some() || (resized && !keep_mixer) || cx.motion.reduced {
             self.finish_chrome_motion();
+        } else if resized && keep_mixer {
+            if let Some(m) = self.chrome_motion.as_ref() {
+                let remaining = m.until.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
+                mixer_slide(&m.host, pin_shift, 0.0, remaining, Duration::ZERO)?;
+            }
         }
         let swap = swap || matches!(change, Some(ChromeChange::Mixer(_)));
         let old_chrome = if change.is_some() {
@@ -762,11 +803,21 @@ impl Page {
         self.parts(cx, soft)?;
         self.sprites(cx)?;
         let (body, day) = (self.body.take(), self.day.take());
+        let body_changed = body.as_ref().map(|b| (b.area, b.total)) != self.out.body;
         self.body = self.lay(cx, w, body, self.out.body, None, swap)?;
         self.day = self.lay(cx, w, day, self.out.day, Some(cx.st.day), false)?;
+        if keep_mixer && body_changed {
+            if let (Some(b), Some(reveal)) = (self.body.as_ref(), self.chrome_motion.as_ref().and_then(|m| m.mixer_reveal)) {
+                if let Some(delay) = reveal.checked_duration_since(Instant::now()) {
+                    let y = px(b.area, cx.scale).y;
+                    fade(&b.clip, Some(0.0), 1.0, cx.motion.content_in(), delay)?;
+                    mixer_slide(&b.clip, y + 12.0 * cx.scale, y, cx.motion.content_in() * 2, delay)?;
+                }
+            }
+        }
         if let (Some((old, previous)), Some(change)) = (old_chrome, change) {
             // If a compositor transition fails, the new live page still works.
-            if self.play_chrome_motion(cx, old, &previous, change).is_err() {
+            if self.play_chrome_motion(cx, old, &previous, change, pin_shift).is_err() {
                 self.finish_chrome_motion();
             }
         }
@@ -1518,6 +1569,14 @@ mod tests {
     }
 
     #[test]
+    fn mixer_motion_compensates_a_bottom_anchored_panel_resize() {
+        assert_eq!(mixer_pin_shift(500.0, 360.0, 0.0), 0.0);
+        assert_eq!(mixer_pin_shift(500.0, 360.0, 1.0), -140.0);
+        assert_eq!(mixer_pin_shift(360.0, 500.0, 1.0), 140.0);
+        assert_eq!(mixer_pin_shift(500.0, 360.0, 0.5), -70.0);
+    }
+
+    #[test]
     fn focused_mixer_and_calendar_run_and_retire_compositor_transitions() {
         use crate::ui::tests::{screen, state, Easel};
         let easel = Easel::new();
@@ -1540,6 +1599,10 @@ mod tests {
             draw(&mut page, &st, &mixer, motion);
             assert!(page.chrome_motion.is_some(), "mixer transition reached the compositor");
         }
+        // Sessions may be enumerated asynchronously after the mixer opens.
+        st.sound.sessions = vec![smooth_platform::audio::Session { exe: String::new(), volume: 0.5, muted: false, playing: true }; 10];
+        draw(&mut page, &st, &mixer, motion);
+        assert!(page.chrome_motion.is_some(), "late sessions do not cancel the opening motion");
         page.tick(Instant::now() + Duration::from_secs(2));
         assert!(page.chrome_motion.is_none());
         page.remove(&glass);
