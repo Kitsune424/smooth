@@ -18,6 +18,7 @@ struct Item {
     label: String,
     act: Act,
     bad: bool,
+    toggle: Option<bool>,
 }
 const ROW: f32 = 34.0;
 const GAP: f32 = 9.0;
@@ -45,9 +46,9 @@ pub fn program(p: &Process) -> Option<Act> {
     p.exe.contains('\\').then(|| Act::Open(What::Menu(Menu::Program(p.clone()))))
 }
 fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
-    let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false });
-    let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true });
-    let says = |glyph, label| Some(Item { glyph, label, act: Act::None, bad: false });
+    let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false, toggle: None });
+    let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true, toggle: None });
+    let says = |glyph, label| Some(Item { glyph, label, act: Act::None, bad: false, toggle: None });
     match m {
         Menu::App(id) => {
             let t = st.tasks.iter().find(|t| t.id == *id);
@@ -140,7 +141,7 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Uninstall(id) => {
             // The question comes first, right under the pointer, so a second click hits nothing.
-            let first = Item { glyph: QUESTION, label: question(st, id), act: Act::None, bad: false };
+            let first = Item { glyph: QUESTION, label: question(st, id), act: Act::None, bad: false, toggle: None };
             vec![Some(first), None, bad(g::DELETE, tr("Uninstall"), Act::Uninstall(id.clone())), i(g::CLOSE, tr("Cancel"), Act::None)]
         }
         Menu::Program(p) => {
@@ -175,9 +176,17 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
             if !super::bar::opens_quick(st) {
                 v.extend([i(g::WIFI[4], tr("Quick settings"), Act::Open(What::Quick(Quick::Main))), None]);
             }
+            v.extend([i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))), i(g::ISLANDS, tr("What is on the bar"), Act::Open(What::Settings(Page::Islands)))]);
+            if !st.cfg.bar.edge.upright() {
+                v.push(Some(Item {
+                    glyph: g::WINDOW,
+                    label: tr("Floating panels").into(),
+                    act: Act::Set(std::rc::Rc::new(|c: &mut Config| c.bar.floating_panels ^= true)),
+                    bad: false,
+                    toggle: Some(st.cfg.bar.floating_panels),
+                }));
+            }
             v.extend([
-                i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
-                i(g::ISLANDS, tr("What is on the bar"), Act::Open(What::Settings(Page::Islands))),
                 None,
                 i(g::SPEED, tr("Task Manager"), Act::Url(smooth_platform::util::system("taskmgr.exe"))),
                 i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),
@@ -431,7 +440,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, m: &Menu) -> (f32, f32) {
     let w = v.iter().flatten().map(|i| match i.glyph {
         QUESTION => sh.measure(&i.label, 13.0, 600, None).0 - 28.0,
         NOTE => sh.measure(&i.label, 12.0, 400, None).0 - 28.0,
-        _ => sh.measure(&i.label, 13.0, 400, None).0,
+        _ => sh.measure(&i.label, 13.0, 400, None).0 + if i.toggle.is_some() { 54.0 } else { 0.0 },
     });
     let cols = columns(m);
     let w = w.fold(if cols > 1 { 0.0 } else { 120.0 }, f32::max).min(if matches!(m, Menu::App(_)) { 400.0 } else { 320.0 });
@@ -477,7 +486,11 @@ fn rows(ui: &mut Ui, mut a: Rect, items: Vec<Option<Item>>, row: f32) {
             ui.text(&i.label, r.inset(11.0, 0.0), 13.0, 600, c.text);
             continue;
         }
-        ui.spot(r, &i.label, 11.0, i.act);
+        if let Some(on) = i.toggle {
+            ui.toggle(r, 11.0, 11.0, on, &i.label, i.act);
+        } else {
+            ui.spot(r, &i.label, 11.0, i.act);
+        }
         let mut q = r.inset(11.0, 0.0);
         let col = if i.bad { c.bad } else { c.text };
         let place = q.cut_left(16.0);
@@ -485,6 +498,9 @@ fn rows(ui: &mut Ui, mut a: Rect, items: Vec<Option<Item>>, row: f32) {
             ui.p.icon(i.glyph, place, 14.0, if i.bad { c.bad } else { c.dim });
         }
         q.cut_left(12.0);
+        if i.toggle.is_some() {
+            q.cut_right(54.0);
+        }
         ui.text(&i.label, q, 13.0, 400, col);
     }
 }
@@ -492,6 +508,23 @@ fn rows(ui: &mut Ui, mut a: Rect, items: Vec<Option<Item>>, row: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bar_menu_switches_the_shared_floating_panel_setting() {
+        let mut st = crate::ui::tests::state();
+        let ctx = crate::ui::tests::screen(1080.0);
+        for on in [false, true] {
+            st.cfg.bar.floating_panels = on;
+            let mut rows = items(&st, ctx, &Menu::Bar);
+            let item = rows.iter_mut().flatten().find(|i| i.toggle.is_some()).unwrap();
+            assert_eq!(item.toggle, Some(on));
+            let Act::Set(change) = &item.act else { panic!("expected a config change") };
+            change(&mut st.cfg);
+            assert_eq!(st.cfg.bar.floating_panels, !on);
+        }
+        st.cfg.bar.edge = smooth_core::config::Edge::Left;
+        assert!(items(&st, ctx, &Menu::Bar).iter().flatten().all(|i| i.toggle.is_none()));
+    }
+
     #[test]
     fn the_typeface_in_use_comes_first_and_only_once() {
         let mut st = crate::ui::tests::state();
