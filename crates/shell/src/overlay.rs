@@ -458,6 +458,14 @@ impl Overlay {
         let deep = (layout::strip(st) * self.scale).round() as i32;
         self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, self.edge, deep);
     }
+    /// Change the reservation only when its wanted state changes. AppBar
+    /// work-area notifications themselves can cause another look-around.
+    pub fn reserve_if_changed(&mut self, st: &State, on: bool) {
+        if self.strip.is_some() != on {
+            self.reserve(st, on);
+        }
+    }
+
     /// Reserve the strip again if Explorer dropped it from this screen's work area. As a new one, since the old one may still
     /// be on Explorer's list without counting.
     pub fn check_strip(&mut self, st: &State) {

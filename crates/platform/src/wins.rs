@@ -687,6 +687,14 @@ fn seen(w: HWND) -> Option<RECT> {
 fn covers(r: RECT, q: RECT) -> bool {
     r.left <= q.left && r.top <= q.top && r.right >= q.right && r.bottom >= q.bottom
 }
+/// A normal maximised window would cover the bar if its work area were not reserved.
+pub fn maximized_on(h: isize, monitor: isize) -> bool {
+    unsafe {
+        let w = hwnd(h);
+        !cloaked(w) && IsZoomed(w).as_bool() && MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST).0 as isize == monitor
+    }
+}
+
 /// Does a window take all the room there is for windows on a monitor? Most are maximised then, but some that draw their own
 /// title bar only make themselves that large.
 pub fn fills(h: isize, monitor: isize) -> bool {

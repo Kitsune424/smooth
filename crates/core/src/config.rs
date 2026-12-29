@@ -63,6 +63,17 @@ choice!(
     /// When the bar leaves by itself.
     Hide { Never, Covered, Always }
 );
+impl Hide {
+    /// A temporarily revealed bar does not change the work area. In Covered
+    /// mode it is reserved until a window reaches the strip or is maximised.
+    pub fn reserves_space(self, blocked: bool) -> bool {
+        match self {
+            Self::Never => true,
+            Self::Covered => !blocked,
+            Self::Always => false,
+        }
+    }
+}
 choice!(
     /// Which screens tell about something new: all with a bar, the main one, or the one that is worked on.
     TellOn { All, Main, Used }
@@ -1856,6 +1867,16 @@ mod tests {
         }
         assert_eq!(Config::parse("[general]\nlanguage = \"unknown\"\n").general.language, "auto");
     }
+    #[test]
+    fn reservation_follows_the_hide_mode_without_resizing_for_a_pointer_reveal() {
+        assert!(Hide::Never.reserves_space(false));
+        assert!(Hide::Never.reserves_space(true));
+        assert!(Hide::Covered.reserves_space(false));
+        assert!(!Hide::Covered.reserves_space(true));
+        assert!(!Hide::Always.reserves_space(false));
+        assert!(!Hide::Always.reserves_space(true));
+    }
+
     #[test]
     fn panel_transition_duration_is_bounded_and_backwards_compatible() {
         assert_eq!(Config::parse("").look.panel_transition_ms, 225);

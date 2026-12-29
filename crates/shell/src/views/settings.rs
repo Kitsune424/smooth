@@ -686,8 +686,16 @@ fn bar(l: &mut List) {
         );
     }
     hiding(l, cfg.bar.hide, |h| Rc::new(move |c: &mut Config| c.bar.hide = h));
-    if cfg.bar.hide == Hide::Never {
-        let ends = if cfg.bar.edge.upright() { tr("Maximised windows end beside it") } else { tr("Maximised windows end above it") };
+    if cfg.bar.hide != Hide::Always || st.choice().iter().any(|d| cfg.bar.hide_on(&d.key) != Hide::Always) {
+        let ends = if cfg.bar.hide == Hide::Never {
+            if cfg.bar.edge.upright() {
+                tr("Maximised windows end beside it")
+            } else {
+                tr("Maximised windows end above it")
+            }
+        } else {
+            ""
+        };
         l.toggle(tr("Keep space for the bar"), ends, cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true);
     }
     hiding_note(l, cfg.bar.hide);

@@ -2294,9 +2294,21 @@ impl App {
         // too, to leave the window in front its buttons.
         let follow = |h: Hide| h == Hide::Covered || h == Hide::Always && matches!(c.bar.edge, Edge::Top | Edge::Right);
         wins::FOLLOW.store(c.bar.backing == Backing::Filled || self.screens.iter().any(|s| follow(self.st.hide_on(s.m.id))), Relaxed);
+        self.reservations(true);
+    }
+
+    fn reservations(&mut self, force: bool) {
+        let c = &self.st.cfg;
         let on = c.bar.reserve_space && c.general.replace_taskbar && !self.run.trial && !self.xbox;
         for s in &mut self.screens {
-            s.reserve(&self.st, on && self.st.hide_on(s.m.id) == Hide::Never);
+            let id = s.m.id;
+            let blocked = self.reached.contains(&id) || self.covered.contains(&id) || self.game && taken(&self.covered, id);
+            let want = on && self.st.hide_on(id).reserves_space(blocked);
+            if force {
+                s.reserve(&self.st, want);
+            } else {
+                s.reserve_if_changed(&self.st, want);
+            }
         }
     }
 
@@ -2473,9 +2485,10 @@ impl App {
         let mut covered: Vec<isize> = vec![];
         let behind = wins::behind_desktop();
         let scaled = wins::scaled();
+        let reserving = self.st.cfg.bar.reserve_space && self.st.cfg.general.replace_taskbar && !self.run.trial && !self.xbox;
         self.reached.clear();
         for s in &self.screens {
-            let reaches = |w: &wins::Win| wins::reaches(w.hwnd, s.m.id, s.area(&self.st));
+            let reaches = |w: &wins::Win| wins::reaches(w.hwnd, s.m.id, s.area(&self.st)) || (reserving && wins::maximized_on(w.hwnd, s.m.id));
             if self.st.hide_on(s.m.id) == Hide::Covered && in_sight(&self.st.wins, &behind).any(reaches) {
                 self.reached.push(s.m.id);
             }
@@ -2537,6 +2550,7 @@ impl App {
         if self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Settings(_)) && self.covered.contains(&p.monitor) && wins::fullscreen(front) == Some(p.monitor)) {
             self.close(false);
         }
+        self.reservations(false);
         self.aside();
     }
     /// Show as much of the bar on each screen as is wanted there.
