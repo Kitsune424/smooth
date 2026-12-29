@@ -493,6 +493,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = La pillola compare comunque per notifiche, codici e volume.
 Layout = Disposizione
 Lock the layout = Blocca la disposizione
+Center the pill = Centra la capsula
 Islands and apps stay where they are = Le isole e le app restano dove sono
 Reset the layout = Ripristina la disposizione
 The islands you see at the start come back to their places = Le isole iniziali tornano al loro posto

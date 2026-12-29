@@ -500,6 +500,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = Kapsula se i dalje pojavljuje za obaveštenja, kodove i jačinu zvuka.
 Layout = Raspored
 Lock the layout = Zaključaj raspored
+Center the pill = Капсула увек у средини
 Islands and apps stay where they are = Ostrva i aplikacije ostaju gde jesu
 Reset the layout = Vrati početni raspored
 The islands you see at the start come back to their places = Početna ostrva se vraćaju na svoja mesta

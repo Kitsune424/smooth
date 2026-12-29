@@ -497,6 +497,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = 通知、認証コード、音量のときはピルだけ出てきます。
 Layout = 配置
 Lock the layout = 配置をロック
+Center the pill = カプセルを中央に固定
 Islands and apps stay where they are = アイランドとアプリは今の位置から動きません
 Reset the layout = 配置をリセット
 The islands you see at the start come back to their places = 最初にあったアイランドが元の位置に戻ります

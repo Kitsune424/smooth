@@ -498,6 +498,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = Pilleri näkyy yhä ilmoituksille, koodeille ja äänenvoimakkuudelle.
 Layout = Asettelu
 Lock the layout = Lukitse asettelu
+Center the pill = Pidä kapseli keskellä
 Islands and apps stay where they are = Saarekkeet ja sovellukset pysyvät paikoillaan
 Reset the layout = Palauta asettelu
 The islands you see at the start come back to their places = Alkuperäiset saarekkeet palaavat paikoilleen

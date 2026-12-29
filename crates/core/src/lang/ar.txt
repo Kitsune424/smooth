@@ -503,6 +503,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = تظل الكبسولة تظهر للإشعارات والرموز ومستوى الصوت.
 Layout = التخطيط
 Lock the layout = قفل التخطيط
+Center the pill = تثبيت الكبسولة في المنتصف
 Islands and apps stay where they are = تثبيت الجزر والتطبيقات في أماكنها
 Reset the layout = إعادة ضبط التخطيط
 The islands you see at the start come back to their places = إرجاع الجزر الأصلية إلى أماكنها

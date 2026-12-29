@@ -496,6 +496,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = 알림, 코드, 볼륨을 표시할 때는 캡슐이 나타납니다.
 Layout = 배치
 Lock the layout = 배치 잠금
+Center the pill = 캡슐을 중앙에 고정
 Islands and apps stay where they are = 섬과 앱이 제자리에 그대로 있습니다
 Reset the layout = 배치 초기화
 The islands you see at the start come back to their places = 처음에 있던 섬이 제자리로 돌아옵니다

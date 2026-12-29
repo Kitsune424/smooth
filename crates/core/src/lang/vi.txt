@@ -499,6 +499,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = Nút trung tâm vẫn hiện thông báo, mã đăng nhập và âm lượng.
 Layout = Bố cục
 Lock the layout = Khóa bố cục
+Center the pill = Giữ viên nang ở giữa
 Islands and apps stay where they are = Tiện ích và ứng dụng giữ nguyên vị trí
 Reset the layout = Đặt lại bố cục
 The islands you see at the start come back to their places = Các tiện ích ban đầu trở về chỗ cũ

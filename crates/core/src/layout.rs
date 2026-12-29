@@ -116,15 +116,49 @@ pub fn rows<K: Copy>(parts: [&[Item<K>]; 3], width: f32, gap: f32, margin: f32) 
     out
 }
 
+/// Place the middle row on an anchor, not on its combined bounding box. None if the rows cannot fit.
+pub fn rows_anchored<K: Copy + PartialEq>(parts: [&[Item<K>]; 3], anchor: K, width: f32, gap: f32, margin: f32) -> Option<Vec<Placed<K>>> {
+    let at = parts[1].iter().position(|i| i.kind == anchor)?;
+    let measure = |v: &[Item<K>]| v.iter().map(|i| i.w + gap).sum::<f32>();
+    let left = measure(parts[0]);
+    let right = measure(parts[2]);
+    let mid = width / 2.0 - parts[1][at].w / 2.0 - measure(&parts[1][..at]);
+    let end = width - margin + gap - right;
+    if mid < margin + left || mid + measure(parts[1]) > end + 0.01 {
+        return None;
+    }
+    let starts = [margin, mid, end];
+    let mut out = Vec::new();
+    for (v, mut x) in parts.into_iter().zip(starts) {
+        for i in v {
+            out.push(Placed { kind: i.kind, x, w: i.w });
+            x += i.w + gap;
+        }
+    }
+    Some(out)
+}
+
 /// Where a dragged island belongs, held with its middle at `x`: of all the places it could have, the one closest to
 /// that. `parts` are the rows without it, `now` is where it was, and so is the answer: which row, and which number in it.
 /// What the bar looks like in the meantime plays no part, so nothing can jump to and fro.
-pub fn drop_at<K: Copy>(parts: [&[Item<K>]; 3], held: Item<K>, x: f32, now: (usize, usize), width: f32, gap: f32, margin: f32) -> (usize, usize) {
+pub fn drop_at<K: Copy + PartialEq>(parts: [&[Item<K>]; 3], held: Item<K>, x: f32, now: (usize, usize), width: f32, gap: f32, margin: f32) -> (usize, usize) {
+    drop_at_anchored(parts, held, x, now, width, gap, margin, None)
+}
+#[allow(clippy::too_many_arguments)]
+pub fn drop_at_anchored<K: Copy + PartialEq>(parts: [&[Item<K>]; 3], held: Item<K>, x: f32, now: (usize, usize), width: f32, gap: f32, margin: f32, anchor: Option<K>) -> (usize, usize) {
     let away = |(z, n): (usize, usize)| {
         let mut all = parts.map(<[_]>::to_vec);
         all[z].insert(n, held);
         let before: usize = all[..z].iter().map(Vec::len).sum();
-        let p = rows([&all[0], &all[1], &all[2]], width, gap, margin)[before + n];
+        let parts = [&all[0][..], &all[1][..], &all[2][..]];
+        let placed = match anchor {
+            Some(anchor) => match rows_anchored(parts, anchor, width, gap, margin) {
+                Some(placed) => placed,
+                None => return if (z, n) == now { f32::MAX / 2.0 } else { f32::MAX },
+            },
+            None => rows(parts, width, gap, margin),
+        };
+        let p = placed[before + n];
         (p.x + p.w / 2.0 - x).abs()
     };
     let places = (0..3).flat_map(|z| (0..=parts[z].len()).map(move |n| (z, n)));
@@ -339,6 +373,18 @@ mod tests {
     }
     fn names(p: &[Placed<char>]) -> String {
         p.iter().map(|p| p.kind).collect()
+    }
+    #[test]
+    fn a_fixed_centre_does_not_follow_the_other_islands() {
+        let it = |kind, w| Item { kind, w };
+        let left = [it('l', 80.0)];
+        let right = [it('r', 100.0)];
+        let middle = [it('a', 350.0), it('p', 80.0), it('b', 120.0)];
+        let row = rows_anchored([&left, &middle, &right], 'p', 1920.0, 8.0, 8.0).unwrap();
+        let p = row.iter().find(|r| r.kind == 'p').unwrap();
+        assert_eq!(p.x + p.w / 2.0, 960.0);
+        assert!(row.windows(2).all(|p| p[0].x + p[0].w + 8.0 <= p[1].x));
+        assert!(rows_anchored([&left, &middle, &right], 'p', 600.0, 8.0, 8.0).is_none());
     }
     #[test]
     fn the_middle_row_is_centred_whatever_is_in_it() {

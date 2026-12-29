@@ -497,6 +497,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = Η κάψουλα εμφανίζεται ακόμα για ειδοποιήσεις, κωδικούς και ένταση.
 Layout = Διάταξη
 Lock the layout = Κλείδωμα της διάταξης
+Center the pill = Κάψουλα πάντα στο κέντρο
 Islands and apps stay where they are = Τα νησιά και οι εφαρμογές μένουν στη θέση τους
 Reset the layout = Επαναφορά της διάταξης
 The islands you see at the start come back to their places = Τα αρχικά νησιά επιστρέφουν στις θέσεις τους

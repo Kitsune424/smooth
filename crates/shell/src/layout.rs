@@ -4,7 +4,7 @@ use crate::ui::Ctx;
 use crate::views::bar;
 use smooth_compose::painter::Shared;
 use smooth_core::config::{AtRest, Bar, Corner, Edge, Island, Zone};
-use smooth_core::layout::{fit_apps, grow, make_room, rows, Item, Placed, Seat};
+use smooth_core::layout::{fit_apps, grow, make_room, rows, rows_anchored, Item, Placed, Seat};
 use smooth_core::{rect, Rect};
 use std::cmp::Ordering;
 
@@ -44,6 +44,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let from_pill = |i: Island| at(i).abs_diff(at(Island::Pill));
     let long = |ctx: Ctx, i: Island| match i {
         Island::Pill if edge.upright() => bar::pill_slot(st, sh),
+        _ if bar.center_pill && grown.is_some_and(|g| g.0 == i) => grown.unwrap().1 .0,
         _ => edge.turn(bar::size(st, sh, ctx, i)).0,
     };
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { long(*ctx, *i) } }).collect();
@@ -59,24 +60,44 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let (n, titles) = (st.tasks_on(ctx.monitor).len(), bar::titles(st, *ctx).1);
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
-        let (least, room) = (10.0 + always, width - margin * 2.0 - others - titles);
+        let (least, mut room) = (10.0 + always, width - margin * 2.0 - others - titles);
+        let mut crowded = None;
+        let mut other_fits = true;
+        if let Some(p) = items.iter().position(|i| bar.center_pill && i.kind == Island::Pill) {
+            let half = (width - items[p].w) / 2.0 - margin;
+            let spare = |side: &[Item<Island>]| half - side.iter().map(|i| i.w + GAP).sum::<f32>();
+            let [before, after] = [spare(&items[..p]), spare(&items[p + 1..])];
+            if let Some(a) = items.iter().position(|i| i.kind == Island::Apps) {
+                let left = a < p;
+                room = room.min(if left { before } else { after } - titles);
+                let other = if left { after } else { before };
+                other_fits = other >= 0.0;
+                crowded = Some(if !other_fits { !left } else { left });
+            } else {
+                other_fits = before >= 0.0 && after >= 0.0;
+                crowded = Some(before < after);
+                room = room.max(least);
+            }
+        }
         ctx.apps = fit_apps(n, bar::SLOT, least, room);
-        if ctx.apps >= n.min(4) && room >= least {
+        if ctx.apps >= n.min(4) && room >= least && other_fits {
             break;
         }
-        // Too tight: apps matter more than the widgets, and those furthest from the pill go first. What only is to be
-        // clicked goes after all that is to be read.
+        // The side without enough room yields optional islands first; never sacrifice an open panel.
         let rank = |i: Island| (!matches!(i, Island::Tray | Island::Desktops | Island::ShowDesktop), from_pill(i));
-        // Keep the island showing an open panel even if its button would no longer fit.
-        let Some(out) = items.iter().map(|i| i.kind).filter(|i| !i.fixed() && Some(*i) != owner).max_by_key(|i| rank(*i)) else { break };
+        let Some(out) = items.iter().map(|i| i.kind).filter(|i| !i.fixed() && Some(*i) != owner && crowded.is_none_or(|left| (at(*i) < at(Island::Pill)) == left)).max_by_key(|i| rank(*i)) else {
+            break;
+        };
         items.retain(|i| i.kind != out);
     }
     for i in items.iter_mut().filter(|i| i.kind == Island::Apps) {
         i.w = long(*ctx, Island::Apps);
     }
     let [left, middle, right] = Bar::ZONES.map(|z| items.iter().filter(|i| bar.zone(i.kind) == Some(z)).copied().collect::<Vec<_>>());
-    let mut placed = rows([&left, &middle, &right], width, GAP, margin);
-    if let Some((i, s)) = grown {
+    let anchored = bar.center_pill.then(|| rows_anchored([&left, &middle, &right], Island::Pill, width, GAP, margin)).flatten();
+    let fixed = anchored.is_some();
+    let mut placed = anchored.unwrap_or_else(|| rows([&left, &middle, &right], width, GAP, margin));
+    if let Some((i, s)) = grown.filter(|_| !fixed) {
         // A panel stays over its island. At an end of the bar it opens towards the middle, and next to the pill away from that.
         let hold = match bar.zone(i) {
             Some(Zone::Left) => 0.0,
@@ -186,6 +207,9 @@ pub fn alone(st: &State, ctx: Ctx, len: f32) -> f32 {
 }
 /// Keep an open panel where it is although its row has become wider or narrower.
 pub fn hold(st: &State, ctx: Ctx, places: &mut Vec<(Island, Rect)>, i: Island, x: f32) {
+    if st.cfg.bar.center_pill {
+        return;
+    }
     let zone = |k: Island| st.cfg.bar.zone(k);
     // From where the row begins, and back again.
     let from = |x: f32, w: f32| if mirrored(st) { ctx.w - x - w } else { x };
@@ -502,6 +526,27 @@ mod tests {
                     assert!((middle - edge.turn((w, h)).0 / 2.0).abs() <= 1.0, "{edge:?}: {rest:?}");
                     let open = islands(&st, &sh, &mut ctx, Some((Island::Status, (384.0, 500.0))));
                     assert_eq!(open[..2], rest[..2]);
+                }
+            }
+        }
+    }
+    #[test]
+    fn fixed_pill_stays_at_the_middle_with_asymmetric_islands() {
+        let sh = shared();
+        for w in [2560.0, 1920.0, 1366.0, 1080.0] {
+            for edge in Edge::ALL.iter().copied() {
+                let screen_size = edge.turn((w, 1440.0));
+                let (mut ctx, mut st) = screen(screen_size.0, screen_size.1);
+                st.cfg.bar.edge = edge;
+                st.cfg.bar.order = vec![Island::Disk, Island::Cpu, Island::Pill, Island::Apps, Island::Status];
+                st.cfg.bar.set_center_pill(true);
+                for grown in [None, Some((Island::Pill, (456.0, 500.0)))] {
+                    let v = islands(&st, &sh, &mut ctx, grown);
+                    let seats = v.iter().map(|(_, r)| edge.seat(screen_size, *r)).collect::<Vec<_>>();
+                    let centre = v.iter().find(|p| p.0 == Island::Pill).unwrap().1;
+                    assert!((edge.seat(screen_size, centre).middle() - w / 2.0).abs() <= 1.0, "{w} {edge:?} {v:?}");
+                    assert!(seats.windows(2).all(|p| p[0].end() + GAP <= p[1].at + 0.01));
+                    assert!(seats.iter().all(|p| p.at >= 0.0 && p.end() <= w));
                 }
             }
         }

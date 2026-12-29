@@ -496,6 +496,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = নোটিফিকেশন, কোড আর ভলিউমের জন্য পিল তবু সামনে আসে।
 Layout = লেআউট
 Lock the layout = লেআউট লক করো
+Center the pill = ক্যাপসুলটি কেন্দ্রে রাখুন
 Islands and apps stay where they are = আইল্যান্ড আর অ্যাপ নিজের জায়গাতেই থাকে
 Reset the layout = লেআউট রিসেট করো
 The islands you see at the start come back to their places = শুরুতে যে আইল্যান্ডগুলো ছিল সেগুলো নিজের জায়গায় ফিরে আসে

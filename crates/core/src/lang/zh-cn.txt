@@ -497,6 +497,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = 收到通知、验证码或调整音量时，胶囊仍会出现。
 Layout = 布局
 Lock the layout = 锁定布局
+Center the pill = 胶囊始终居中
 Islands and apps stay where they are = 组件和应用保持在原位
 Reset the layout = 重置布局
 The islands you see at the start come back to their places = 最初的组件会回到原来的位置

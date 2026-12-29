@@ -378,6 +378,7 @@ fn keys_of(p: Page) -> &'static [&'static str] {
             "bar.distance",
             "bar.backing",
             "bar.locked",
+            "bar.center_pill",
             "bar.scrolling",
         ],
         Page::Islands => &[
@@ -716,6 +717,7 @@ fn bar(l: &mut List) {
         tr("One strip of glass from side to side"),
         picks!(cfg.bar.backing, bar.backing; tr("Off") => Backing::Off, tr("When maximised") => Backing::Filled, tr("Always") => Backing::Always),
     );
+    l.toggle(tr("Center the pill"), "", cfg.bar.center_pill, |c| c.bar.set_center_pill(!c.bar.center_pill));
     l.toggle(tr("Lock the layout"), tr("Islands and apps stay where they are"), cfg.bar.locked, |c| c.bar.locked ^= true);
     l.button(tr("Reset the layout"), tr("The islands you see at the start come back to their places"), tr("Reset"), Act::Set(Rc::new(|c| c.bar.reset_layout())));
     l.pick(tr("Mouse wheel over the bar"), "", picks!(cfg.bar.scrolling, bar.scrolling; tr("Volume") => Scrolling::Volume, tr("Switch desktops") => Scrolling::Desktops));

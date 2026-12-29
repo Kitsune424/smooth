@@ -498,6 +498,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = Pill ยังแสดงการแจ้งเตือน รหัส และระดับเสียงได้
 Layout = เค้าโครง
 Lock the layout = ล็อกเค้าโครง
+Center the pill = ตรึงแคปซูลไว้ตรงกลาง
 Islands and apps stay where they are = Island และแอปอยู่ที่เดิม
 Reset the layout = รีเซ็ตเค้าโครง
 The islands you see at the start come back to their places = Island ที่เห็นตอนแรกจะกลับไปอยู่ที่เดิม

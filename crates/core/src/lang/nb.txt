@@ -498,6 +498,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = Pillen vises fortsatt for varsler, koder og volum.
 Layout = Oppsett
 Lock the layout = Lås oppsettet
+Center the pill = Hold kapselen i midten
 Islands and apps stay where they are = Øyer og apper blir der de er
 Reset the layout = Tilbakestill oppsettet
 The islands you see at the start come back to their places = Øyene fra begynnelsen kommer tilbake på plassene sine

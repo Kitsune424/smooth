@@ -490,6 +490,8 @@ pub struct Bar {
     pub right: Vec<Island>,
     /// Neither islands nor apps can be dragged to another place.
     pub locked: bool,
+    /// Keep the centre of the pill on the screen centre independently of the other islands.
+    pub center_pill: bool,
     pub all_screens: bool,
     /// What is different on single screens, by a name that stays the same when the computer starts again.
     pub screens: BTreeMap<String, OnScreen>,
@@ -659,6 +661,9 @@ impl Bar {
     /// Show an island in that row, or take it off the bar. A new one joins on the side of the middle, so that
     /// whatever is in the corner stays there. Only the button for the desktop belongs into the corner itself.
     pub fn put(&mut self, i: Island, to: Option<Zone>) {
+        if i == Island::Pill && to.is_some_and(|z| z != Zone::Middle) {
+            self.center_pill = false;
+        }
         if self.zone(i) == to {
             return;
         }
@@ -671,12 +676,23 @@ impl Bar {
     }
     /// Move an island into a row, behind another one there, or to its beginning.
     pub fn move_to(&mut self, i: Island, to: Zone, after: Option<Island>) {
+        if i == Island::Pill && to != Zone::Middle {
+            self.center_pill = false;
+        }
         for z in Self::ZONES {
             self.row_mut(z).retain(|x| *x != i);
         }
         let row = self.row_mut(to);
         let at = after.and_then(|a| row.iter().position(|x| *x == a)).map_or(0, |n| n + 1);
         row.insert(at, i);
+    }
+    /// Anchor the pill in the middle row while leaving every other island in its chosen zone.
+    pub fn set_center_pill(&mut self, on: bool) {
+        self.center_pill = on;
+        if on && self.zone(Island::Pill) != Some(Zone::Middle) {
+            let after = if self.zone(Island::Pill) == Some(Zone::Right) { self.order.last().copied() } else { None };
+            self.move_to(Island::Pill, Zone::Middle, after);
+        }
     }
     /// Which of the ready-made layouts this is, in whatever order the islands are.
     pub fn layout(&self) -> Option<Layout> {
@@ -708,6 +724,7 @@ impl Bar {
     pub fn reset_layout(&mut self) {
         let new = Bar::default();
         (self.left, self.order, self.right) = (new.left, new.order, new.right);
+        self.center_pill = new.center_pill;
         self.place_tray();
         for s in self.screens.values_mut() {
             s.without.clear();
@@ -764,6 +781,9 @@ impl Bar {
             if !seen.contains(&must) {
                 self.order.insert(at.min(self.order.len()), must);
             }
+        }
+        if self.center_pill {
+            self.set_center_pill(true);
         }
         for s in self.screens.values_mut() {
             // The pill is what comes out when the rest of the bar is hidden.
@@ -1159,6 +1179,7 @@ impl Default for Bar {
             left: vec![],
             right: vec![],
             locked: false,
+            center_pill: false,
             all_screens: true,
             screens: BTreeMap::new(),
             apps_on: AppsOn::Everywhere,

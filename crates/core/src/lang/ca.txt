@@ -501,6 +501,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = La píndola encara apareix per a les notificacions, els codis i el volum.
 Layout = Disposició
 Lock the layout = Bloca la disposició
+Center the pill = Centra la càpsula
 Islands and apps stay where they are = Les illes i les aplicacions es queden on són
 Reset the layout = Restableix la disposició
 The islands you see at the start come back to their places = Les illes inicials tornen al seu lloc

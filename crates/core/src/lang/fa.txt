@@ -503,6 +503,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = کپسول همچنان برای اعلان‌ها، کدها و صدا ظاهر می‌شود.
 Layout = چیدمان
 Lock the layout = قفل کردن چیدمان
+Center the pill = کپسول را در مرکز نگه دار
 Islands and apps stay where they are = جزیره‌ها و برنامه‌ها سر جای خود می‌مانند
 Reset the layout = بازنشانی چیدمان
 The islands you see at the start come back to their places = جزیره‌هایی که در آغاز می‌بینید به جای خود برمی‌گردند

@@ -499,6 +499,7 @@ The bar leaves while a window reaches it. The pill still comes out for notificat
 The pill still comes out for notifications, codes and the volume. = Kapsula joprojām parādās paziņojumiem, kodiem un skaļumam.
 Layout = Izkārtojums
 Lock the layout = Bloķēt izkārtojumu
+Center the pill = Turēt kapsulu centrā
 Islands and apps stay where they are = Salas un lietotnes paliek savās vietās
 Reset the layout = Atiestatīt izkārtojumu
 The islands you see at the start come back to their places = Sākotnējās salas atgriežas savās vietās
