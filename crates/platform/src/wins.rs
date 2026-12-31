@@ -246,6 +246,13 @@ pub fn monitor_of(h: isize) -> isize {
 pub fn foreground() -> isize {
     unsafe { id(GetForegroundWindow()) }
 }
+/// Windows is interactively moving or resizing the foreground window, including Snap.
+pub fn in_move_size() -> bool {
+    unsafe {
+        let mut i = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        GetGUIThreadInfo(0, &mut i).is_ok() && (i.flags & GUI_INMOVESIZE).0 != 0
+    }
+}
 /// Does the program in front show a menu? `known` are the windows on the taskbar, which are none.
 pub fn menu_of(process: u32, known: impl Fn(isize) -> bool) -> bool {
     let h = foreground();

@@ -258,6 +258,26 @@ pub struct Run {
     pub screens: u32,
 }
 
+/// Avoid repeatedly resizing snapped windows while the user moves another window.
+#[derive(Default)]
+struct WorkAreaHold {
+    until: Option<Instant>,
+    force: bool,
+}
+impl WorkAreaHold {
+    fn held(&mut self, now: Instant, moving: bool) -> bool {
+        if moving {
+            self.until = Some(now + Duration::from_millis(200));
+        }
+        if self.until.is_some_and(|until| now < until) {
+            true
+        } else {
+            self.until = None;
+            false
+        }
+    }
+}
+
 pub struct App {
     pub gfx: Rc<Gfx>,
     pub st: State,
@@ -347,6 +367,7 @@ pub struct App {
     /// The taskbar of Explorer that knows of us.
     explorer: isize,
     rooms: taskbar::Rooms,
+    work_area_hold: WorkAreaHold,
     visible: bool,
     /// How often the computer was measured since the numbers came into view.
     looks: u32,
@@ -531,6 +552,7 @@ impl App {
             xbox: false,
             explorer: taskbar::main_bar(),
             rooms: taskbar::Rooms::now(),
+            work_area_hold: WorkAreaHold::default(),
             visible: true,
             looks: 0,
             listening: None,
@@ -1003,9 +1025,7 @@ impl App {
                 }
                 self.look_around();
                 // Explorer does not always say so when a strip is gone.
-                for s in &mut self.screens {
-                    s.check_strip(&self.st);
-                }
+                self.check_strips();
                 if self.to.keyboard.is_some() {
                     // Over a program that runs as administrator no keys are heard.
                     self.look_at_keyboard();
@@ -1144,7 +1164,13 @@ impl App {
             Tick::Display => self.rebuild(),
             // Not while Explorer still has a screen to go.
             Tick::Rooms if !taskbar::calm(Duration::from_millis(100)) => self.after(Tick::Rooms, 100),
-            Tick::Rooms => self.rooms.follow(),
+            Tick::Rooms => {
+                if self.defer_work_area() {
+                    self.after(Tick::Rooms, 100);
+                } else {
+                    self.rooms.follow();
+                }
+            }
             Tick::Drives => self.look_for_drives(),
             Tick::Trim => {
                 if self.shown.panel.is_none() {
@@ -1311,11 +1337,7 @@ impl App {
                 }
                 self.after(Tick::Cover, 1500);
             }
-            Ev::Strip => {
-                for s in &mut self.screens {
-                    s.check_strip(&self.st);
-                }
-            }
+            Ev::Strip => self.check_strips(),
             Ev::Ending => {
                 self.screen_time();
                 self.save_now();
@@ -2101,8 +2123,8 @@ impl App {
                     s.check_thumbs();
                 }
             }
+            self.check_strips();
             for s in &mut self.screens {
-                s.check_strip(&self.st);
                 s.settle();
             }
             return;
@@ -2297,7 +2319,30 @@ impl App {
         self.reservations(true);
     }
 
+    /// Keep Windows' Snap work area stable during interactive moves and resizing. The
+    /// visual bar may still hide; apply the latest reservation once the move has settled.
+    fn defer_work_area(&mut self) -> bool {
+        let held = self.work_area_hold.held(Instant::now(), wins::in_move_size());
+        if held {
+            self.after(Tick::Look, 100);
+        }
+        held
+    }
+
+    fn check_strips(&mut self) {
+        if !self.defer_work_area() {
+            for s in &mut self.screens {
+                s.check_strip(&self.st);
+            }
+        }
+    }
+
     fn reservations(&mut self, force: bool) {
+        self.work_area_hold.force |= force;
+        if self.defer_work_area() {
+            return;
+        }
+        let force = std::mem::take(&mut self.work_area_hold.force);
         let c = &self.st.cfg;
         let on = c.bar.reserve_space && c.general.replace_taskbar && !self.run.trial && !self.xbox;
         for s in &mut self.screens {
@@ -3782,6 +3827,22 @@ fn active_levels(listening: bool, playing: bool, incoming: [f32; os::audio::BAND
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn work_area_is_stable_through_moves_and_snap_settling() {
+        let now = Instant::now();
+        let mut hold = WorkAreaHold::default();
+        assert!(!hold.held(now, false));
+        assert!(hold.held(now, true));
+        assert!(hold.held(now + Duration::from_millis(100), true));
+        // Releasing the mouse does not immediately change the Snap work area.
+        assert!(hold.held(now + Duration::from_millis(299), false));
+        assert!(!hold.held(now + Duration::from_millis(300), false));
+        assert!(!hold.held(now + Duration::from_millis(301), false));
+        // A later drag starts a new hold, not an always-hidden taskbar.
+        assert!(hold.held(now + Duration::from_millis(500), true));
+        assert!(!hold.held(now + Duration::from_millis(700), false));
+    }
 
     #[test]
     fn a_bar_next_to_a_game_is_still_measured() {
